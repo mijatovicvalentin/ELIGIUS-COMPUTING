@@ -1,0 +1,22 @@
+import "fake-indexeddb/auto";
+import { it, expect } from "vitest";
+import { repository, entryFor } from "../lib/db";
+import { catalog } from "../lib/catalog";
+import { solve } from "../lib/solver";
+import { defaults } from "../lib/types";
+it("round trips a full archive and rejects invalid imports atomically", async () => {
+  const entry = entryFor(solve("2+2", "Algebra", defaults));
+  await repository.put(entry);
+  await repository.putFormula(catalog[0]);
+  const data = await repository.export();
+  await repository.clear();
+  expect(await repository.entries()).toHaveLength(0);
+  await repository.restore(data);
+  expect(await repository.get(entry.id)).toEqual(entry);
+  expect(await repository.formulas()).toEqual([catalog[0]]);
+  await expect(repository.restore('{"version":1,"entries":[{}],"formulas":[]}')).rejects.toThrow();
+  expect(await repository.entries()).toHaveLength(1);
+  await repository.remove(entry.id);
+  await repository.removeFormula(catalog[0].id);
+  expect(await repository.formulas()).toHaveLength(0);
+});
